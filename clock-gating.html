@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peripheral clock gating</title>
+<meta name="claude:search" content="An interactive, animated schematic showing why a microcontroller peripheral needs its clock enabled. You toggle data bits, flip the RCC enable bit, and watch clock pulses travel through a gate into a register, with a logic-analyzer style trace below. It looks like a lab bench: a schematic on top and an oscilloscope screen underneath.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab bench, precise and calm, one experiment you can run
+   IDEA: an engineer's schematic sitting above a logic analyzer screen
+   PICTURE: the live schematic, pulses travelling through the gate
+   COLOUR and TYPE: graphite or white bench, scope-channel yellow/cyan/magenta, copper accent; IBM Plex Sans + Plex Mono
+   LAYOUT: title, big schematic with controls beside it, scope trace band, short explanation */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#121418);--panel:light-dark(#ffffff,#1b1e24);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5b6370,#9aa3b0);--line:light-dark(#d9dde3,#2c313a);--wire:light-dark(#b9c0ca,#3a404b);--data:light-dark(#c99400,#f2c230);--clk:light-dark(#0f8fa8,#39c9e3);--en:light-dark(#c2410c,#ff8a4c);--reg:light-dark(#b0287a,#f06bb8);--scope:#0d1014}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+button:focus-visible,input:focus-visible{outline:2px solid var(--clk);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.lead{max-width:62ch;color:var(--mute);margin:0;font-size:17px}
+</style>
+<header class="band" style="padding-bottom:12px"><div class="wrap">
+<h1>No tick, no change: why a peripheral needs its clock</h1>
+<p class="lead">The CPU can put a value on the data wires all day. The register only copies it when a clock pulse arrives, and the RCC enable bit decides whether pulses get through.</p>
+</div></header>
+
+<style>
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.schem{padding:8px}
+.schem svg{display:block;width:100%;height:auto}
+.schem text{font-family:"IBM Plex Sans",sans-serif;fill:var(--ink)}
+.schem .sub{fill:var(--mute);font-size:13px}
+.schem .blk{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.wire{fill:none;stroke:var(--wire);stroke-width:3;stroke-linecap:round;transition:stroke .2s}
+.wire.on-data{stroke:var(--data)}
+.wire.on-clk{stroke:var(--clk)}
+.wire.on-en{stroke:var(--en)}
+.cell rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5;transition:fill .25s,stroke .25s}
+.cell.one rect{stroke:var(--reg)}
+.cell.flash rect{fill:var(--reg)}
+.cell text{font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:500}
+#gate{fill:var(--panel);stroke:var(--wire);stroke-width:2.5;transition:stroke .2s}
+#gate.open{stroke:var(--en)}
+#blocked{opacity:0;transition:opacity .3s}
+#blocked.show{opacity:1}
+.ctrl{padding:18px;display:grid;gap:18px}
+.ctrl h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--mute)}
+.bits{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bit{height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 18px "IBM Plex Mono",monospace;cursor:pointer}
+.bit.on{border-color:var(--data);background:color-mix(in srgb,var(--data) 18%,var(--bg))}
+.bit small{display:block;font-size:11px;color:var(--mute);font-family:"IBM Plex Sans"}
+.sw{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
+.sw input{position:absolute;opacity:0}
+.track{width:52px;height:30px;border-radius:15px;background:var(--wire);position:relative;transition:background .2s;flex:none}
+.track::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+.track{background:var(--en)}
+.sw input:checked+.track::after{transform:translateX(22px)}
+.sw input:focus-visible+.track{outline:2px solid var(--clk);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px "IBM Plex Sans";cursor:pointer;flex:1}
+.btn.pri{background:var(--clk);border-color:var(--clk);color:#06222a}
+input[type=range]{width:100%;accent-color:var(--clk);height:28px}
+.code{background:var(--scope);color:#d7dde6;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;overflow-x:auto;white-space:pre}
+.code .c{color:#7d8794}
+@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band" style="padding-top:12px"><div class="wrap bench">
+<div class="card schem">
+<svg viewBox="0 0 900 470" role="img" aria-label="Schematic: CPU data wires into a register, system clock through an AND gate controlled by the RCC enable bit">
+<g>
+<rect class="blk" x="30" y="40" width="170" height="180" rx="12"/>
+<text x="48" y="72" font-size="18" font-weight="600">CPU</text>
+<text class="sub" x="48" y="92">writes to GPIOA</text>
+</g>
+<g id="dataWires"></g>
+<g>
+<rect class="blk" x="600" y="40" width="270" height="180" rx="12"/>
+<text x="618" y="72" font-size="18" font-weight="600">GPIOA register</text>
+<text class="sub" x="618" y="92">copies on a tick</text>
+</g>
+<g id="cells"></g>
+<g>
+<rect class="blk" x="30" y="300" width="170" height="86" rx="12"/>
+<text x="48" y="330" font-size="17" font-weight="600">System clock</text>
+<path d="M48 366 h14 v-18 h14 v18 h14 v-18 h14 v18 h14 v-18 h14 v18 h14" fill="none" stroke="var(--clk)" stroke-width="2"/>
+</g>
+<path id="clkIn" class="wire on-clk" d="M200 343 H420"/>
+<path id="enWire" class="wire" d="M325 400 V373 H420"/>
+<path id="gate" d="M420 318 H462 A40 40 0 0 1 462 398 H420 Z"/>
+<text x="441" y="363" font-size="14" font-weight="600" text-anchor="middle">AND</text>
+<g id="blocked"><circle cx="420" cy="343" r="16" fill="var(--en)"/><path d="M413 336 l14 14 M427 336 l-14 14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+<path id="clkOut" class="wire" d="M502 358 H735 V220"/>
+<text class="sub" x="745" y="290">clock input</text>
+<g>
+<rect class="blk" x="220" y="400" width="210" height="56" rx="12"/>
+<text x="238" y="424" font-size="15" font-weight="600">RCC enable bit</text>
+<text id="enTxt" class="sub mono" x="238" y="444" style="font-family:'IBM Plex Mono'">AHB1ENR bit0 = 0</text>
+</g>
+<g id="dots"></g>
+</svg>
+</div>
+
+<aside class="card ctrl" aria-label="Controls">
+<div>
+<h3>1. Clock gate</h3>
+<label class="sw"><input type="checkbox" id="en"><span class="track"></span><span id="enLabel">Clock disabled</span></label>
+</div>
+<div>
+<h3>2. Data the CPU writes</h3>
+<div class="bits" id="bits"></div>
+</div>
+<div>
+<h3>3. Clock</h3>
+<div class="row"><button class="btn pri" id="play">Pause</button><button class="btn" id="step">One tick</button></div>
+<label for="speed" style="display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-top:10px"><span>Speed</span><span id="speedOut" class="mono">0.8 ticks/s</span></label>
+<input type="range" id="speed" min="0.2" max="3" step="0.1" value="0.8">
+<button class="btn" id="reset" style="width:100%;margin-top:6px">Reset register to 0</button>
+</div>
+<div>
+<h3>Same thing in C</h3>
+<div class="code mono" id="code"></div>
+</div>
+</aside>
+</div></main>
+
+<style>
+.scopecard{background:var(--scope);border-radius:16px;padding:14px;color:#c9d1db}
+.scopehead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.fig{position:relative;min-height:260px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#status{font-size:17px;margin:14px 0 0;max-width:75ch}
+#log{list-style:none;padding:0;margin:10px 0 0;font-size:13px;color:var(--mute);display:grid;gap:4px;max-height:130px;overflow:hidden}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="scopecard">
+<div class="scopehead"><span style="font-weight:600">Logic analyzer view</span><span class="mono" style="font-size:13px;color:#8a95a3">last 16 ticks, newest on the right</span></div>
+<div class="fig"><canvas id="scope"></canvas></div>
+</div>
+<p id="status"></p>
+<ul id="log" class="mono"></ul>
+</div></section>
+
+<style>
+.ex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.ex p{margin:0;color:var(--mute)}
+.ex b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+@media(max-width:800px){.ex{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><div class="wrap">
+<h2>Three kinds of wire, three jobs</h2>
+<div class="ex">
+<div><b>Power</b><p>A steady 3.3 V that keeps the transistors alive. Always there, carries no information. Not drawn here.</p></div>
+<div><b>Data</b><p>The yellow wires. They carry the 0s and 1s the CPU wants to store. A value can sit on them forever without being taken in.</p></div>
+<div><b>Clock</b><p>The cyan wire. Carries no data, only "now". On each tick the register copies whatever is on its data inputs. The RCC enable bit opens or closes the gate in its path.</p></div>
+</div>
+</div></section>
+
+<script>
+{
+const S={en:false,data:0b1010,reg:0,run:true,hz:0.8,hist:[],n:0};
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const rows=[80,115,150,185];
+const hex=v=>'0x'+v.toString(16).toUpperCase();
+const bin=v=>v.toString(2).padStart(4,'0');
+
+$('dataWires').innerHTML=rows.map((y,i)=>`<path class="wire" id="dw${i}" d="M200 ${y} H600"/><text class="sub" x="212" y="${y-8}">D${3-i}</text>`).join('');
+$('cells').innerHTML=rows.map((y,i)=>`<g class="cell" id="c${i}"><rect x="760" y="${y-15}" width="44" height="30" rx="6"/><text x="782" y="${y+6}" text-anchor="middle" id="ct${i}">0</text><text class="sub" x="815" y="${y+5}">bit ${3-i}</text></g>`).join('');
+$('bits').innerHTML=[3,2,1,0].map(b=>`<button class="bit" data-b="${b}" aria-pressed="false"><span id="bv${b}">0</span><small>D${b}</small></button>`).join('');
+
+function render(){
+  rows.forEach((y,i)=>{const b=3-i,on=(S.data>>b)&1,r=(S.reg>>b)&1;
+    $('dw'+i).classList.toggle('on-data',!!on);
+    $('ct'+i).textContent=r;$('c'+i).classList.toggle('one',!!r);
+    $('bv'+b).textContent=on;
+    const btn=document.querySelector(`.bit[data-b="${b}"]`);btn.classList.toggle('on',!!on);btn.setAttribute('aria-pressed',on?'true':'false');});
+  $('en').checked=S.en;
+  $('enLabel').textContent=S.en?'Clock enabled':'Clock disabled';
+  $('enTxt').textContent='AHB1ENR bit0 = '+(S.en?1:0);
+  $('enWire').classList.toggle('on-en',S.en);
+  $('gate').classList.toggle('open',S.en);
+  $('clkOut').classList.toggle('on-clk',S.en);
+  $('play').textContent=S.run?'Pause':'Play';
+  $('code').innerHTML=(S.en?'RCC->AHB1ENR |= (1 << 0);':'<span class="c">// GPIOA clock still off</span>')+'\n'+`GPIOA->ODR = ${hex(S.data)};  <span class="c">// ${bin(S.data)}</span>`+'\n'+`<span class="c">// register holds ${bin(S.reg)}</span>`;
+  let s;
+  if(!S.en) s=S.data===S.reg?`Gate closed. The register holds ${bin(S.reg)}, which happens to match the wires, but it is frozen.`:`Gate closed. The CPU is driving ${bin(S.data)} on the data wires, but no tick reaches the register, so it stays ${bin(S.reg)}. Your write is silently ignored.`;
+  else s=S.data===S.reg?`Gate open. Every tick copies the wires into the register: it holds ${bin(S.reg)}.`:`Gate open. On the next tick the register will copy ${bin(S.data)}.`;
+  $('status').textContent=s;
+}
+
+function log(t){const li=document.createElement('li');li.textContent=t;$('log').prepend(li);while($('log').children.length>6)$('log').lastChild.remove();}
+
+const pulses=[];
+function tick(){
+  S.n++;
+  const c=document.createElementNS(NS,'circle');c.setAttribute('r','9');c.setAttribute('fill','var(--clk)');
+  $('dots').appendChild(c);
+  pulses.push({c,t0:performance.now(),n:S.n,stage:0});
+}
+
+function travel(){return Math.max(450,Math.min(1400,800/S.hz));}
+const pIn=$('clkIn'),pOut=$('clkOut'),Lin=pIn.getTotalLength(),Lout=pOut.getTotalLength();
+
+function step(now){
+  for(let i=pulses.length-1;i>=0;i--){
+    const p=pulses[i],f=(now-p.t0)/travel();
+    if(f<0.5){const pt=pIn.getPointAtLength(Lin*f*2);p.c.setAttribute('cx',pt.x);p.c.setAttribute('cy',pt.y);continue;}
+    if(p.stage===0){p.stage=1;p.open=S.en;
+      const latched=p.open?S.data:S.reg;
+      S.hist.push({en:S.en,data:S.data,reg:latched});if(S.hist.length>16)S.hist.shift();drawScope();
+      if(!p.open){$('blocked').classList.add('show');setTimeout(()=>$('blocked').classList.remove('show'),350);
+        log(`tick ${p.n}: gate closed, pulse blocked, register stays ${bin(S.reg)}`);p.c.remove();pulses.splice(i,1);continue;}}
+    if(f<1){const pt=pOut.getPointAtLength(Lout*(f-0.5)*2);p.c.setAttribute('cx',pt.x);p.c.setAttribute('cy',pt.y);continue;}
+    const old=S.reg;S.reg=S.data;
+    rows.forEach((y,k)=>{const g=$('c'+k);g.classList.add('flash');setTimeout(()=>g.classList.remove('flash'),220);});
+    log(`tick ${p.n}: gate open, register copied ${bin(S.data)}`+(old===S.data?' (no change)':` (was ${bin(old)})`));
+    p.c.remove();pulses.splice(i,1);render();
+  }
+}
+
+let next=performance.now()+400;
+function loop(now){
+  if(S.run&&now>=next){tick();next=now+1000/S.hz;}
+  step(now);requestAnimationFrame(loop);
+}
+
+const cv=$('scope'),ctx=cv.getContext('2d');
+function drawScope(){
+  const W=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;
+  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const lab=W<520?64:120,N=16,cw=(W-lab-8)/N,lanes=[['CLK','#39c9e3'],['EN','#ff8a4c'],[W<520?'GCLK':'Gated CLK','#39c9e3'],['Data','#f2c230'],[W<520?'Reg':'Register','#f06bb8']];
+  const lh=H/lanes.length;
+  ctx.font='500 12px "IBM Plex Mono",monospace';ctx.textBaseline='middle';
+  for(let i=0;i<=N;i++){ctx.strokeStyle='#1c222b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(lab+i*cw,0);ctx.lineTo(lab+i*cw,H);ctx.stroke();}
+  const h=S.hist,off=N-h.length;
+  lanes.forEach(([name,col],li)=>{
+    const top=li*lh+lh*0.22,bot=li*lh+lh*0.78,mid=(top+bot)/2;
+    ctx.fillStyle='#8a95a3';ctx.fillText(name,8,mid);
+    ctx.strokeStyle=col;ctx.lineWidth=2;
+    if(li<3){ctx.beginPath();ctx.moveTo(lab+off*cw,bot);
+      h.forEach((e,k)=>{const x=lab+(off+k)*cw;
+        let hi1,hi2;
+        if(li===0){hi1=1;hi2=0}else if(li===1){hi1=hi2=e.en?1:0}else{hi1=e.en?1:0;hi2=0}
+        ctx.lineTo(x,hi1?top:bot);ctx.lineTo(x+cw/2,hi1?top:bot);ctx.lineTo(x+cw/2,hi2?top:bot);ctx.lineTo(x+cw,hi2?top:bot);});
+      ctx.stroke();}
+    else{const key=li===3?'data':'reg';
+      h.forEach((e,k)=>{const x=lab+(off+k)*cw,v=e[key],prev=k>0?h[k-1][key]:null,nx=k<h.length-1?h[k+1][key]:null;
+        const a=prev!==v?5:0,b=nx!==v&&nx!==null?5:0;
+        ctx.beginPath();ctx.moveTo(x+a,top);ctx.lineTo(x+cw-b,top);ctx.lineTo(x+cw,mid);ctx.lineTo(x+cw-b,bot);ctx.lineTo(x+a,bot);ctx.lineTo(x,mid);ctx.closePath();
+        ctx.fillStyle=col+'22';ctx.fill();ctx.stroke();
+        if(prev!==v&&cw>34){ctx.fillStyle=col;ctx.fillText(hex(v),x+8,mid);}});}
+  });
+  if(!h.length){ctx.fillStyle='#8a95a3';ctx.textAlign='center';ctx.fillText('Waiting for the first tick…',lab+(W-lab)/2,H/2);ctx.textAlign='start';}
+}
+const ro=new ResizeObserver(drawScope);ro.observe(cv);
+
+$('en').addEventListener('change',e=>{S.en=e.target.checked;log(S.en?'RCC enable bit set to 1: gate opens':'RCC enable bit cleared to 0: gate closes');render();});
+$('bits').addEventListener('click',e=>{const b=e.target.closest('.bit');if(!b)return;S.data^=1<<(+b.dataset.b);render();});
+$('play').addEventListener('click',()=>{S.run=!S.run;next=performance.now()+200;render();});
+$('step').addEventListener('click',tick);
+$('speed').addEventListener('input',e=>{S.hz=+e.target.value;$('speedOut').textContent=S.hz.toFixed(1)+' ticks/s';});
+$('reset').addEventListener('click',()=>{S.reg=0;log('register reset to 0000');render();});
+
+render();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
