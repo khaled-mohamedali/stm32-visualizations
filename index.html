@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STM32 visualizations</title>
+<meta name="description" content="Interactive explainers for how an STM32 microcontroller works inside: clocks, buses, registers and more.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#121418);--panel:light-dark(#ffffff,#1b1e24);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5b6370,#9aa3b0);--line:light-dark(#d9dde3,#2c313a);--clk:light-dark(#0f8fa8,#39c9e3);--data:light-dark(#c99400,#f2c230)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:600;text-wrap:balance}
+.lead{color:var(--mute);max-width:60ch;margin:0 0 36px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}
+a.card:hover,a.card:focus-visible{transform:translateY(-3px);border-color:var(--clk);outline:none}
+.thumb{aspect-ratio:2/1;background:#0d1014;display:grid;place-items:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.empty{color:#5c6672;font:500 14px "IBM Plex Mono",monospace}
+.body{padding:16px 18px 18px;display:grid;gap:6px}
+.body h2{font-size:19px;margin:0;font-weight:600}
+.body p{margin:0;color:var(--mute);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font:500 12px "IBM Plex Mono",monospace;padding:3px 8px;border-radius:6px;background:var(--bg);color:var(--mute)}
+.card.planned{opacity:.6}
+.card.planned .tag.soon{color:var(--data)}
+footer{margin-top:48px;color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>STM32 visualizations</h1>
+<p class="lead">Small interactive explainers for what happens inside a microcontroller, built while learning on an STM32F407 Discovery board. Click a card to open it.</p>
+<div class="grid" id="grid"></div>
+<footer>Built on STM32F407 (ARM Cortex-M4) concepts.</footer>
+</div>
+
+<script>
+{
+// To add a page: put its .html file in this folder, an optional image in media/,
+// then add an entry below. Set planned: true for ideas you haven't built yet.
+const pages = [
+  {
+    title: "Peripheral clock gating",
+    file: "clock-gating.html",
+    image: "media/clock-gating.jpg",
+    text: "Why a register ignores your writes until its RCC clock enable bit is set. Toggle the gate and watch clock pulses get blocked or latch the data.",
+    tags: ["RCC", "clock", "registers"]
+  },
+  {
+    title: "The CPU pipeline",
+    planned: true,
+    text: "Fetch, decode and execute overlapping in the Cortex-M4's 3-stage pipeline.",
+    tags: ["Cortex-M4", "pipeline"]
+  },
+  {
+    title: "The memory map",
+    planned: true,
+    text: "How 4 GB of addresses are split between flash, SRAM, peripherals and the core.",
+    tags: ["memory", "buses"]
+  }
+];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+document.getElementById("grid").innerHTML = pages.map(p => {
+  const thumb = p.image
+    ? `<div class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy"></div>`
+    : `<div class="thumb empty">${p.planned ? "coming soon" : ""}</div>`;
+  const tags = (p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")
+    + (p.planned ? `<span class="tag soon">planned</span>` : "");
+  const inner = `${thumb}<div class="body"><h2>${esc(p.title)}</h2><p>${esc(p.text)}</p><div class="tags">${tags}</div></div>`;
+  return p.planned || !p.file
+    ? `<div class="card planned">${inner}</div>`
+    : `<a class="card" href="${esc(p.file)}">${inner}</a>`;
+}).join("");
+}
+</script>
+</body>
+</html>
