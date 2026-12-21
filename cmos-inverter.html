@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside a NOT gate: the CMOS inverter</title>
+<meta name="description" content="An interactive cross-section of a CMOS inverter. Flip the input and watch holes and electrons form a channel in the PMOS or NMOS transistor, connecting the output to VDD or ground.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#121418);--panel:light-dark(#ffffff,#1b1e24);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#5b6370,#9aa3b0);--line:light-dark(#d9dde3,#2c313a);--wire:light-dark(#b9c0ca,#3a404b);--data:light-dark(#c99400,#f2c230);--clk:light-dark(#0f8fa8,#39c9e3);--en:light-dark(#c2410c,#ff8a4c);--reg:light-dark(#b0287a,#f06bb8);--si:light-dark(#eceef2,#22262d);--ox:light-dark(#bfe6dc,#1f4a42);--scope:#0d1014}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.back{display:inline-block;margin-bottom:14px;color:var(--mute);font-size:14px;text-decoration:none}
+.back:hover{color:var(--clk)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--clk);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.lead{max-width:62ch;color:var(--mute);margin:0;font-size:17px}
+</style>
+<header class="band" style="padding-bottom:12px"><div class="wrap">
+<a class="back" href="index.html">&larr; All visualizations</a>
+<h1>The input picks, the power supplies: inside a NOT gate</h1>
+<p class="lead">A NOT gate is two transistors stacked between VDD and ground. The input voltage never powers the output. Through a thin layer of glass, it only decides which transistor opens a channel, and that channel connects the output to VDD (1) or GND (0).</p>
+</div></header>
+
+<style>
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.schem{padding:8px}
+.schem svg{display:block;width:100%;height:auto}
+.schem text{font-family:"IBM Plex Sans",sans-serif;fill:var(--ink)}
+.schem .sub{fill:var(--mute);font-size:13px}
+.schem .lbl{font-size:13px;font-weight:500}
+.schem .blk{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.schem .si{fill:var(--si);stroke:var(--line);stroke-width:1.5}
+.schem .ox{fill:var(--ox)}
+.schem .gate{fill:var(--panel);stroke:var(--wire);stroke-width:2;transition:stroke .3s}
+.schem .gate.act{stroke:var(--data)}
+.schem .well-p{fill:color-mix(in srgb,var(--en) 16%,var(--panel));stroke:var(--en);stroke-width:1.2}
+.schem .well-n{fill:color-mix(in srgb,var(--clk) 16%,var(--panel));stroke:var(--clk);stroke-width:1.2}
+.rail{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.wire{fill:none;stroke:var(--wire);stroke-width:3;stroke-linecap:round;transition:stroke .25s}
+.wire.on-data{stroke:var(--data)}
+.wire.on-out{stroke:var(--reg)}
+.cur{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:10 12;opacity:0;transition:opacity .4s}
+.cur.on{opacity:1}
+.hold{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .4s}
+.hold.on{opacity:.85}
+#glow,#rays{transition:opacity .3s}#ledBody,#ledBar{transition:fill .3s,stroke .3s}
+@keyframes flow{to{stroke-dashoffset:-44}}
+@media (prefers-reduced-motion:no-preference){.cur{animation:flow .9s linear infinite}}
+.carrier{transition:transform .7s cubic-bezier(.4,.1,.3,1)}
+.chg{opacity:0;transition:opacity .3s;font:600 16px "IBM Plex Mono",monospace}
+.chg.on{opacity:1}
+#swKnob{transition:transform .2s}
+.ctrl{padding:18px;display:grid;gap:18px}
+.ctrl h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--mute)}
+.sw{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
+.sw input{position:absolute;opacity:0}
+.track{width:52px;height:30px;border-radius:15px;background:var(--wire);position:relative;transition:background .2s;flex:none}
+.track::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+.track{background:var(--data)}
+.sw input:checked+.track::after{transform:translateX(22px)}
+.sw input:focus-visible+.track{outline:2px solid var(--clk);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;flex:1}
+.btn.pri{background:var(--clk);border-color:var(--clk);color:#06222a}
+input[type=range]{width:100%;accent-color:var(--clk);height:28px}
+.tt{width:100%;border-collapse:collapse;font:500 15px "IBM Plex Mono",monospace;text-align:center}
+.tt th{font:600 13px "IBM Plex Sans",system-ui,sans-serif;color:var(--mute);padding:6px;border-bottom:1px solid var(--line)}
+.tt td{padding:8px;border-bottom:1px solid var(--line);transition:background .25s}
+.tt tr.cur-row td{background:color-mix(in srgb,var(--reg) 16%,transparent)}
+.code{background:var(--scope);color:#d7dde6;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7;overflow-x:auto;white-space:pre}
+.code .c{color:#7d8794}.code .y{color:#f2c230}.code .o{color:#ff8a4c}.code .b{color:#39c9e3}.code .m{color:#f06bb8}
+@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band" style="padding-top:12px"><div class="wrap bench">
+<div class="card schem">
+<svg viewBox="0 0 900 640" role="img" aria-label="Cross-section of a CMOS inverter: a PMOS transistor connected to VDD on the left, an NMOS transistor connected to ground on the right, one input wire to both gates and the output taken from between them and driving an LED to ground">
+<line class="rail" x1="40" y1="70" x2="260" y2="70"/>
+<text x="40" y="54" font-size="17" font-weight="600">VDD</text><text class="sub" x="84" y="54">3.3 V, logic 1</text>
+<line class="rail" x1="640" y1="70" x2="860" y2="70"/>
+<text x="860" y="54" font-size="17" font-weight="600" text-anchor="end">GND</text><text class="sub" x="808" y="54" text-anchor="end">0 V, logic 0</text>
+
+<g id="swBlock" style="cursor:pointer" tabindex="0" role="button" aria-label="Flip the input">
+<rect class="blk" x="360" y="22" width="180" height="80" rx="12"/>
+<text x="378" y="50" font-size="16" font-weight="600">Input</text>
+<rect x="470" y="36" width="52" height="26" rx="13" fill="var(--wire)" id="swTrack"/>
+<circle id="swKnob" cx="483" cy="49" r="9" fill="#fff"/>
+<text id="inTxt" class="sub mono" x="378" y="86" style="font-family:'IBM Plex Mono'">0 V &middot; logic 0</text>
+</g>
+
+<path id="inWire" class="wire" d="M450 102 V140 M230 160 V140 H670 V160"/>
+<line class="wire" x1="100" y1="72" x2="100" y2="214"/>
+<line class="wire" x1="800" y1="72" x2="800" y2="214"/>
+<path id="outWire" class="wire" d="M360 214 V180 H540 V214 M450 180 V470 M450 520 V534 M450 562 V590"/>
+<circle cx="450" cy="180" r="5" fill="var(--ink)"/>
+
+<rect class="si" x="40" y="214" width="380" height="186" rx="10"/>
+<rect class="si" x="480" y="214" width="380" height="186" rx="10"/>
+<rect class="well-p" x="40" y="214" width="120" height="62" rx="8"/>
+<rect class="well-p" x="300" y="214" width="120" height="62" rx="8"/>
+<rect class="well-n" x="480" y="214" width="120" height="62" rx="8"/>
+<rect class="well-n" x="740" y="214" width="120" height="62" rx="8"/>
+<text class="lbl" x="100" y="250" text-anchor="middle">Source</text>
+<text class="lbl" x="360" y="250" text-anchor="middle">Drain</text>
+<text class="lbl" x="540" y="250" text-anchor="middle">Drain</text>
+<text class="lbl" x="800" y="250" text-anchor="middle">Source</text>
+
+<rect class="ox" x="160" y="200" width="140" height="14"/>
+<rect class="ox" x="600" y="200" width="140" height="14"/>
+<rect id="gP" class="gate" x="160" y="160" width="140" height="40" rx="5"/>
+<rect id="gN" class="gate" x="600" y="160" width="140" height="40" rx="5"/>
+<text class="sub" x="230" y="193" text-anchor="middle">gate</text>
+<text class="sub" x="670" y="193" text-anchor="middle">gate</text>
+<g id="chgP"></g><g id="chgN"></g>
+<text class="sub" x="230" y="211" text-anchor="middle" style="font-size:11px">glass (oxide)</text>
+<text class="sub" x="670" y="211" text-anchor="middle" style="font-size:11px">glass (oxide)</text>
+
+<g id="holes"></g><g id="elecs"></g>
+<text class="sub" x="230" y="388" text-anchor="middle">n-type silicon &middot; carriers: holes</text>
+<text class="sub" x="670" y="388" text-anchor="middle">p-type silicon &middot; carriers: electrons</text>
+<text x="230" y="428" font-size="17" font-weight="600" text-anchor="middle" fill="var(--en)" style="fill:var(--en)">PMOS</text>
+<text class="sub" x="230" y="446" text-anchor="middle">on when input = 0</text>
+<text x="670" y="428" font-size="17" font-weight="600" text-anchor="middle" style="fill:var(--clk)">NMOS</text>
+<text class="sub" x="670" y="446" text-anchor="middle">on when input = 1</text>
+
+<path id="curP" class="cur" style="stroke:var(--en)" d="M100 74 V222 H360 V184 H446 V588"/>
+<path id="curN" class="hold" style="stroke:var(--clk)" d="M454 466 V184 H540 V222 H800 V74"/>
+
+<text id="outTxt" x="424" y="488" font-size="16" font-weight="600" text-anchor="end">Output = 1</text>
+<text id="outSub" class="sub" x="424" y="506" text-anchor="end">3.3 V</text>
+<path d="M450 470 l10 5 l-20 10 l20 10 l-20 10 l20 10 l-10 5" fill="none" stroke="var(--wire)" stroke-width="2.5" stroke-linejoin="round"/>
+<text class="sub" x="474" y="500">resistor</text>
+<circle id="glow" cx="450" cy="548" r="34" fill="var(--reg)" opacity="0"/>
+<path id="ledBody" d="M434 534 H466 L450 560 Z" fill="var(--panel)" stroke="var(--wire)" stroke-width="2.5" stroke-linejoin="round"/>
+<line id="ledBar" x1="434" y1="562" x2="466" y2="562" stroke="var(--wire)" stroke-width="2.5" stroke-linecap="round"/>
+<g id="rays" opacity="0" stroke="var(--reg)" stroke-width="2.5" stroke-linecap="round"><line x1="474" y1="538" x2="490" y2="528"/><line x1="476" y1="552" x2="494" y2="550"/><line x1="426" y1="538" x2="410" y2="528"/><line x1="424" y1="552" x2="406" y2="550"/></g>
+<text id="ledTxt" x="502" y="552" font-size="15" font-weight="600">LED off</text>
+<line x1="428" y1="592" x2="472" y2="592" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+<line x1="436" y1="600" x2="464" y2="600" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="444" y1="608" x2="456" y2="608" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>
+<text class="sub" x="474" y="604">GND</text>
+</svg>
+</div>
+
+<aside class="card ctrl" aria-label="Controls">
+<div>
+<h3>1. Input voltage</h3>
+<label class="sw"><input type="checkbox" id="inp"><span class="track"></span><span id="inLabel">0 V (logic 0)</span></label>
+</div>
+<div>
+<h3>2. Auto-flip</h3>
+<div class="row"><button class="btn pri" id="play">Play</button><button class="btn" id="flipBtn">Flip once</button></div>
+<label for="speed" style="display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-top:10px"><span>Speed</span><span id="speedOut" class="mono">0.5 flips/s</span></label>
+<input type="range" id="speed" min="0.2" max="2" step="0.1" value="0.5">
+</div>
+<div>
+<h3>3. Truth table</h3>
+<table class="tt"><thead><tr><th>Input</th><th>PMOS</th><th>NMOS</th><th>Output</th><th>LED</th></tr></thead>
+<tbody><tr id="r0"><td>0</td><td>on</td><td>off</td><td>1</td><td>on</td></tr><tr id="r1"><td>1</td><td>off</td><td>on</td><td>0</td><td>off</td></tr></tbody></table>
+</div>
+<div>
+<h3>Where the output comes from</h3>
+<div class="code mono" id="code"></div>
+</div>
+</aside>
+</div></main>
+
+<style>
+.scopecard{background:var(--scope);border-radius:16px;padding:14px;color:#c9d1db}
+.scopehead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.fig{position:relative;min-height:220px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#status{font-size:17px;margin:14px 0 0;max-width:75ch}
+#log{list-style:none;padding:0;margin:10px 0 0;font-size:13px;color:var(--mute);display:grid;gap:4px;max-height:130px;overflow:hidden}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="scopecard">
+<div class="scopehead"><span style="font-weight:600">Logic analyzer view</span><span class="mono" style="font-size:13px;color:#8a95a3">last 10 seconds, newest on the right</span></div>
+<div class="fig"><canvas id="scope" role="img" aria-label="Traces of input, PMOS channel, NMOS channel and output over time"></canvas></div>
+</div>
+<p id="status" aria-live="polite" aria-atomic="true"></p>
+<ul id="log" class="mono"></ul>
+</div></section>
+
+<style>
+.ex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.ex p{margin:0;color:var(--mute)}
+.ex b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+@media(max-width:800px){.ex{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><div class="wrap">
+<h2>Three ideas that make it click</h2>
+<div class="ex">
+<div><b>The input is a voltage, not a power source</b><p>The yellow input wire touches only the two gates, and each gate sits on a thin layer of insulating glass. Almost no current flows into it. Its voltage acts through the glass as an electric field: that's the "field effect" in field-effect transistor.</p></div>
+<div><b>The field builds a bridge</b><p>A high gate voltage pulls electrons up under the NMOS gate. A low one pulls holes (missing electrons) up under the PMOS gate. Once enough carriers pile up, they form a conducting channel between source and drain, and the switch is closed.</p></div>
+<div><b>VDD and GND supply the answer</b><p>A 1 at the output is borrowed from VDD: the LED's current comes from there, not from the input. A 0 means the NMOS holds the output at GND, so the LED has 0 V on both ends and stays dark. Only one channel is open at a time, so current never flows straight from VDD to GND. That's why CMOS uses so little power and why every gate puts out a fresh, full-strength signal.</p></div>
+</div>
+<p style="margin:24px 0 0;max-width:75ch;color:var(--mute)"><b style="color:var(--ink)">On the STM32:</b> every GPIO pin in push-pull mode (<span class="mono">GPIOx-&gt;OTYPER</span> bit = 0) is driven by exactly this pair. The PMOS <i>pushes</i> the pin up to 3.3 V and the NMOS <i>pulls</i> it down to 0 V. Writing <span class="mono">GPIOD-&gt;ODR |= (1 &lt;&lt; 12)</span> lights the green LED on the Discovery board by turning on the PMOS side of that pin's driver.</p>
+</div></section>
+
+<script>
+{
+const S={inp:0,run:false,hz:0.5,hist:[]};
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+
+function mkCarriers(g,x0,hole,arr){
+  for(let i=0;i<18;i++){
+    const x=x0+(i%6)*22+(Math.floor(i/6)%2?11:0), y=292+((i*23)%78);
+    const c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',5.5);c.setAttribute('class','carrier');
+    if(hole){c.setAttribute('fill','none');c.setAttribute('stroke','var(--en)');c.setAttribute('stroke-width','2');}
+    else c.setAttribute('fill','var(--clk)');
+    g.appendChild(c);arr.push({c,d:(220+(i%3)*5)-y});
+  }
+}
+const H=[],E=[];
+mkCarriers($('holes'),175,true,H);mkCarriers($('elecs'),615,false,E);
+function mkCharges(g,x0,sym,col,arr){for(let i=0;i<6;i++){const t=document.createElementNS(NS,'text');t.setAttribute('x',x0+i*22);t.setAttribute('y',178);t.setAttribute('class','chg');t.setAttribute('text-anchor','middle');t.style.fill=col;t.textContent=sym;g.appendChild(t);arr.push(t);}}
+const CP=[],CN=[];
+mkCharges($('chgP'),175,'−','var(--en)',CP);mkCharges($('chgN'),615,'+','var(--clk)',CN);
+$('chgP').setAttribute('transform','translate(0,-2)');$('chgN').setAttribute('transform','translate(0,-2)');
+
+function render(){
+  const v=S.inp,pOn=!v,nOn=!!v,out=v?0:1;
+  H.forEach(o=>o.c.style.transform=`translateY(${pOn?o.d:0}px)`);
+  E.forEach(o=>o.c.style.transform=`translateY(${nOn?o.d:0}px)`);
+  CP.forEach(t=>t.classList.toggle('on',pOn));CN.forEach(t=>t.classList.toggle('on',nOn));
+  $('gP').classList.toggle('act',!!v);$('gN').classList.toggle('act',!!v);
+  $('curP').classList.toggle('on',pOn);$('curN').classList.toggle('on',nOn);
+  $('inWire').classList.toggle('on-data',!!v);
+  $('outWire').classList.toggle('on-out',!!out);
+  $('swTrack').setAttribute('fill',v?'var(--data)':'var(--wire)');
+  $('swKnob').style.transform=v?'translateX(26px)':'none';
+  $('inTxt').textContent=v?'3.3 V · logic 1':'0 V · logic 0';
+  $('inp').checked=!!v;$('inLabel').textContent=v?'3.3 V (logic 1)':'0 V (logic 0)';
+  $('glow').setAttribute('opacity',out?'.22':'0');$('rays').setAttribute('opacity',out?'1':'0');
+  $('ledBody').style.fill=out?'var(--reg)':'var(--panel)';$('ledBody').style.stroke=out?'var(--reg)':'var(--wire)';$('ledBar').style.stroke=out?'var(--reg)':'var(--wire)';
+  $('ledTxt').textContent=out?'LED on':'LED off';
+  $('outTxt').textContent='Output = '+out;
+  $('outSub').textContent=out?'3.3 V, linked to VDD':'0 V, held at GND';
+  $('r0').classList.toggle('cur-row',!v);$('r1').classList.toggle('cur-row',!!v);
+  $('play').textContent=S.run?'Pause':'Play';
+  $('code').innerHTML=
+    `<span class="y">input  = ${v?'3.3':'0.0'} V</span>\n`+
+    `<span class="o">PMOS   = ${pOn?'channel OPEN':'closed'}</span>\n`+
+    `<span class="b">NMOS   = ${nOn?'channel OPEN':'closed'}</span>\n`+
+    `<span class="m">output = ${out}  &larr; ${out?'VDD':'GND'}</span>\n`+
+    `<span class="m">LED    = ${out?'ON':'off'}</span>\n`+
+    `<span class="c">// ${out?'LED current comes from VDD':'0 V on both LED ends'}</span>\n`+
+    `<span class="c">// current from input: ~0 A</span>`;
+  $('status').textContent=v
+    ?'Input high. Electrons build a channel under the NMOS gate, which holds the output at 0 V (GND). The PMOS is closed, so nothing comes from VDD. Both ends of the LED now sit at 0 V, so no current flows and it stays dark.'
+    :'Input low. Relative to its VDD source, the PMOS gate is negative, so holes build a channel under it. The output connects to VDD at 3.3 V, and current flows VDD → PMOS → resistor → LED → GND. The LED lights, powered by VDD, not by the input.';
+}
+function log(t){const li=document.createElement('li');li.textContent=t;$('log').prepend(li);while($('log').children.length>6)$('log').lastChild.remove();}
+function flip(){S.inp^=1;log(S.inp?'input → 1: NMOS channel forms, output held at GND (0), LED off':'input → 0: PMOS channel forms, output linked to VDD (1), LED on');render();}
+
+const cv=$('scope'),ctx=cv.getContext('2d'),N=50;
+function drawScope(){
+  const W=cv.clientWidth,Hh=cv.clientHeight,dpr=window.devicePixelRatio||1;
+  cv.width=W*dpr;cv.height=Hh*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh);
+  const lab=W<520?64:120,cw=(W-lab-8)/N;
+  const lanes=[['Input','#f2c230',e=>e],[W<520?'PMOS':'PMOS channel','#ff8a4c',e=>e?0:1],[W<520?'NMOS':'NMOS channel','#39c9e3',e=>e],[W<520?'Out/LED':'Output / LED','#f06bb8',e=>e?0:1]];
+  const lh=Hh/lanes.length;
+  ctx.font='500 12px "IBM Plex Mono",monospace';ctx.textBaseline='middle';
+  for(let i=0;i<=N;i+=5){ctx.strokeStyle='#1c222b';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(lab+i*cw,0);ctx.lineTo(lab+i*cw,Hh);ctx.stroke();}
+  const h=S.hist,off=N-h.length;
+  lanes.forEach(([name,col,f],li)=>{
+    const top=li*lh+lh*0.22,bot=li*lh+lh*0.78,mid=(top+bot)/2;
+    ctx.fillStyle='#8a95a3';ctx.fillText(name,8,mid);
+    if(!h.length)return;
+    ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();
+    h.forEach((e,k)=>{const x=lab+(off+k)*cw,y=f(e)?top:bot;if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);ctx.lineTo(x+cw,y);});
+    ctx.stroke();
+  });
+}
+new ResizeObserver(drawScope).observe(cv);
+setInterval(()=>{S.hist.push(S.inp);if(S.hist.length>N)S.hist.shift();drawScope();},200);
+
+let next=0;
+function loop(now){if(S.run&&now>=next){flip();next=now+1000/S.hz;}requestAnimationFrame(loop);}
+
+$('inp').addEventListener('change',e=>{if(+e.target.checked!==S.inp)flip();});
+$('swBlock').addEventListener('click',flip);
+$('swBlock').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}});
+$('flipBtn').addEventListener('click',flip);
+$('play').addEventListener('click',()=>{S.run=!S.run;next=performance.now()+300;render();});
+$('speed').addEventListener('input',e=>{S.hz=+e.target.value;$('speedOut').textContent=S.hz.toFixed(1)+' flips/s';});
+
+render();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
